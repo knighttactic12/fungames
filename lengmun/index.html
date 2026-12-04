@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>冷門王 Lang Mun Wong</title>
+<meta name="description" content="香港冷門答案問答遊戲：越冷門越高分。A Hong Kong rare-answer trivia game: the rarer your answer, the more you score.">
+<meta name="theme-color" content="#11142a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到內容 Skip to content</a>
+<main id="main">
+
+  <!-- ============================ HOME ============================ -->
+  <section id="screen-home" class="screen active" aria-labelledby="home-title">
+    <header class="hero">
+      <a class="hub-link" href="../index.html" aria-label="返回遊戲列表 Back to all games">‹ 🎯</a>
+      <button id="btn-settings" class="icon-btn hero-settings" type="button" aria-label="設定 Settings">⚙️</button>
+      <button id="btn-howto" class="icon-btn hero-howto" type="button" aria-label="點玩 How to play">❓</button>
+      <div class="crown" aria-hidden="true">👑</div>
+      <h1 id="home-title"><span class="t-zh">冷門王</span> <span class="t-en">Lang Mun Wong</span></h1>
+      <p class="tagline">講香港嘢，越冷門越高分<br><span class="en">Name Hong Kong things — the rarer the answer, the higher the score</span></p>
+    </header>
+
+    <div class="stats">
+      <span id="stat-streak" class="stat"></span>
+      <span id="stat-best" class="stat"></span>
+    </div>
+
+    <div class="today-card">
+      <div class="tc-head">
+        <span class="tc-title">📅 今日挑戰 <span class="en">Today's run</span></span>
+        <span id="today-date" class="tc-date"></span>
+      </div>
+      <div id="today-journey" class="tc-journey"></div>
+      <div id="today-cats" class="today-cats" aria-label="今日 7 類 Today's 7 groups"></div>
+      <div id="today-done" class="today-done" hidden></div>
+      <button id="btn-today" class="btn primary big" type="button">▶ 開始 <span class="en">Start</span></button>
+      <p class="tc-note">7 題 · 每類一題 · 大家今日都係同一份題目<br><span class="en">7 prompts, one per group — same for all your friends today</span></p>
+    </div>
+
+    <div class="modes">
+      <button id="btn-random" class="mode-btn" type="button">
+        <span class="mb-icon" aria-hidden="true">🎲</span>
+        <span class="mb-text"><b>隨機挑戰 <span class="en">Random run</span></b><small>7 題，自己揀類別 · <span class="en">7 prompts, pick categories</span></small></span>
+      </button>
+      <button id="btn-blitz" class="mode-btn" type="button">
+        <span class="mb-icon" aria-hidden="true">⚡</span>
+        <span class="mb-text"><b>快打 <span class="en">Blitz</span></b><small>60 秒講得幾多得幾多 · <span class="en">as many as you can in 60 s</span></small></span>
+      </button>
+      <button id="btn-party" class="mode-btn" type="button">
+        <span class="mb-icon" aria-hidden="true">🧨</span>
+        <span class="mb-text"><b>派對 <span class="en">Party</span></b><small>一部手機輪流答，炮仗隨時爆 · <span class="en">pass-and-play hot potato</span></small></span>
+      </button>
+    </div>
+
+    <details id="howto" class="howto">
+      <summary>📖 點玩 <span class="en">How to play</span></summary>
+      <ul class="howto-list">
+        <li>每條題目講<b>一個</b>答案，啱就計分，<b>越冷門越高分</b>。<br><span class="en">Give one answer per prompt. Any right answer counts; rarer answers score more.</span></li>
+        <li>中文（繁體或簡體）或英文都得。英文打錯一兩個字母都會照計。<br><span class="en">Type Chinese (traditional or simplified) or English. Small English typos are forgiven.</span></li>
+        <li>答錯唔扣分，只係浪費時間 — 繼續試！<br><span class="en">Wrong guesses cost nothing but time — keep trying.</span></li>
+        <li>每個答案會「發現」一隻香港動物：<br><span class="en">Each answer spots a Hong Kong animal:</span></li>
+      </ul>
+      <ul id="tier-legend" class="tier-legend"></ul>
+      <ul class="howto-list">
+        <li>📅 <b>今日挑戰</b>：每日 7 題，每類一題，所有人一樣，沿住香港路線行得越遠越好。<br><span class="en">Today's run: 7 prompts (one per group), the same for everyone, on a Hong Kong journey. Max 700 = the finish.</span></li>
+        <li>⚡ <b>快打</b>：一條題目，60 秒內講得幾多得幾多。<br><span class="en">Blitz: one prompt, as many answers as you can in 60 s.</span></li>
+        <li>🧨 <b>派對</b>：輪流答，答啱就交俾下一個。炮仗幾時爆冇人知，爆喺你手就扣一條命。冷門答案（🐗 / 穿山甲 / 🐬）儲滿 3 格 +1 命。<br><span class="en">Party: take turns; a right answer passes the phone on. The firecracker's fuse is hidden — if it pops on you, you lose a life. Three rare answers earn an extra life.</span></li>
+        <li>✋ 覺得應該計？喺結果頁撳「應該計」，再「複製建議」send 俾出題人。<br><span class="en">Think an answer should count? Tap “That should count” on the results screen, then “Copy suggestions” and send them to the game owner.</span></li>
+      </ul>
+    </details>
+
+    <footer class="foot">
+      <span>冷門王 · <span class="en">a Krillion / Boreen-style game for Hong Kong friends</span></span>
+    </footer>
+  </section>
+
+  <!-- ============================ SETUP (random run / blitz) ============================ -->
+  <section id="screen-setup" class="screen" aria-labelledby="setup-title">
+    <div class="topbar">
+      <button id="setup-back" class="icon-btn" type="button" aria-label="返回 Back">←</button>
+      <h2 id="setup-title" class="topbar-title"></h2>
+    </div>
+    <p id="setup-desc" class="setup-desc"></p>
+    <div id="setup-cats" class="chips"></div>
+    <button id="setup-start" class="btn primary big" type="button">▶ 開始 <span class="en">Start</span></button>
+  </section>
+
+  <!-- ============================ PLAY (solo + blitz) ============================ -->
+  <section id="screen-play" class="screen" aria-label="遊戲 Play">
+    <div class="topbar play-top">
+      <button id="play-quit" class="icon-btn" type="button" aria-label="離開 Quit">✕</button>
+      <span id="play-progress" class="progress"></span>
+      <span id="play-score" class="score" aria-live="polite"></span>
+    </div>
+
+    <div id="journey" class="journey"></div>
+
+    <div id="timer" class="timer" role="timer" aria-live="off">
+      <div id="timer-fill" class="timer-fill"></div>
+      <span id="timer-text" class="timer-text"></span>
+    </div>
+
+    <div class="prompt-card">
+      <div id="play-cat" class="pc-cat"></div>
+      <h2 id="play-qzh" class="q-zh"></h2>
+      <p id="play-qen" class="q-en"></p>
+      <p id="play-hint" class="hint" hidden></p>
+    </div>
+
+    <div class="answer-row">
+      <input id="answer" class="answer-input" type="text" inputmode="text" enterkeyhint="send"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="60"
+             placeholder="打答案… Type your answer" aria-label="你的答案 Your answer">
+      <button id="btn-go" class="btn primary go" type="button">答 <span class="en">Go</span></button>
+    </div>
+    <div id="feedback" class="feedback" aria-live="polite"></div>
+    <div id="result-pop" class="result-pop" hidden aria-live="polite"></div>
+
+    <div class="play-actions">
+      <button id="btn-pass" class="btn ghost" type="button">⏭ 跳過 <span class="en">Pass</span></button>
+      <button id="btn-next" class="btn primary" type="button" hidden>下一題 <span class="en">Next</span> ▶</button>
+      <button id="btn-finish" class="btn" type="button" hidden>🏁 完成 <span class="en">Finish</span></button>
+    </div>
+    <ul id="found-list" class="found-list" aria-label="已答 Found"></ul>
+  </section>
+
+  <!-- ============================ RESULTS (solo + blitz) ============================ -->
+  <section id="screen-results" class="screen" aria-label="結果 Results">
+    <div id="results"></div>
+  </section>
+
+  <!-- ============================ PARTY SETUP ============================ -->
+  <section id="screen-party-setup" class="screen" aria-labelledby="ps-title">
+    <div class="topbar">
+      <button id="ps-back" class="icon-btn" type="button" aria-label="返回 Back">←</button>
+      <h2 id="ps-title" class="topbar-title">🧨 派對 <span class="en">Party</span></h2>
+    </div>
+    <p class="setup-desc">一部手機，輪流答。答啱就交俾下一位；炮仗幾時爆冇人知！<br>
+      <span class="en">One phone, take turns. Answer right to pass it on — nobody knows when the firecracker pops!</span></p>
+
+    <h3 class="sub">玩家 <span class="en">Players</span> <small>(2–10)</small></h3>
+    <div id="ps-names" class="ps-names"></div>
+    <button id="ps-add" class="btn ghost small" type="button">＋ 加玩家 <span class="en">Add player</span></button>
+
+    <h3 class="sub">命 <span class="en">Lives</span></h3>
+    <div class="stepper">
+      <button id="ps-minus" class="icon-btn" type="button" aria-label="減少 Fewer lives">−</button>
+      <span class="stepper-val">❤️ <b id="ps-lives">3</b></span>
+      <button id="ps-plus" class="icon-btn" type="button" aria-label="增加 More lives">＋</button>
+    </div>
+
+    <h3 class="sub">類別 <span class="en">Categories</span></h3>
+    <div id="ps-cats" class="chips"></div>
+
+    <button id="ps-start" class="btn primary big" type="button">🧨 開始 <span class="en">Start</span></button>
+
+    <div class="online-box">
+      <h3 class="sub">🌐 網上 <span class="en">Online — everyone on their own phone</span></h3>
+      <p class="setup-desc small">主持用上面揀嘅命數同類別。<span class="en">The host's lives and categories above are used.</span></p>
+      <div class="online-btns">
+        <button id="ps-host" class="btn" type="button">📡 開房 <span class="en">Host a room</span></button>
+        <button id="ps-join" class="btn" type="button">🔑 入房 <span class="en">Join a room</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ ONLINE LOBBY ============================ -->
+  <section id="screen-online" class="screen" aria-labelledby="ol-title">
+    <div class="topbar">
+      <button id="ol-back" class="icon-btn" type="button" aria-label="離開 Leave">←</button>
+      <h2 id="ol-title" class="topbar-title">🌐 網上派對 <span class="en">Online party</span></h2>
+    </div>
+    <div id="ol-form" class="ol-form">
+      <label class="ol-label" for="ol-name">你個名 <span class="en">Your name</span></label>
+      <input id="ol-name" class="ps-name ol-input" maxlength="14" autocomplete="off" enterkeyhint="go" placeholder="名 Name">
+      <div id="ol-code-row" hidden>
+        <label class="ol-label" for="ol-code-in">房號 <span class="en">Room code</span></label>
+        <input id="ol-code-in" class="ps-name ol-input ol-code-in" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="ABCD">
+      </div>
+      <button id="ol-go" class="btn primary big" type="button"></button>
+    </div>
+    <div id="ol-room" hidden>
+      <div class="ol-code-box">
+        <div class="ol-code-label">房號 <span class="en">Room code</span></div>
+        <div id="ol-code" class="ol-code"></div>
+        <button id="ol-share" class="btn small" type="button">📤 分享連結 <span class="en">Share link</span></button>
+      </div>
+      <h3 class="sub">玩家 <span class="en">Players</span> <small id="ol-count"></small></h3>
+      <ul id="ol-players" class="ol-players"></ul>
+      <p id="ol-wait" class="setup-desc" hidden>等主持開始… <span class="en">Waiting for the host to start…</span></p>
+      <button id="ol-start" class="btn primary big" type="button" hidden></button>
+    </div>
+    <p id="ol-status" class="ol-status" aria-live="polite"></p>
+    <p class="setup-desc small ol-note">主持部機負責個遊戲，請保持開住呢頁。<span class="en">The host's phone runs the game, so keep this page open. Connects through the free PeerJS service.</span></p>
+  </section>
+
+  <!-- ============================ PARTY PLAY ============================ -->
+  <section id="screen-party" class="screen" aria-label="派對 Party">
+    <div class="topbar">
+      <button id="party-quit" class="icon-btn" type="button" aria-label="結束 End party">✕</button>
+      <span id="party-round" class="progress"></span>
+      <span class="score">🧨</span>
+    </div>
+    <ul id="party-players" class="party-players" aria-label="玩家 Players"></ul>
+
+    <div id="turn-banner" class="turn-banner">
+      <span id="fuse" class="fuse" aria-hidden="true">🧨</span>
+      <span class="turn-text"><span id="turn-label" class="turn-label">輪到 <span class="en">Your turn</span></span>
+        <span id="turn-name" class="turn-name" aria-live="polite"></span></span>
+    </div>
+
+    <div class="prompt-card">
+      <div id="party-cat" class="pc-cat"></div>
+      <h2 id="party-qzh" class="q-zh"></h2>
+      <p id="party-qen" class="q-en"></p>
+      <p id="party-hint" class="hint" hidden></p>
+    </div>
+
+    <div class="answer-row">
+      <input id="party-answer" class="answer-input" type="text" inputmode="text" enterkeyhint="send"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="60"
+             placeholder="打答案… Type your answer" aria-label="你的答案 Your answer">
+      <button id="party-go" class="btn primary go" type="button">答 <span class="en">Go</span></button>
+    </div>
+    <div id="party-feedback" class="feedback" aria-live="polite"></div>
+    <button id="btn-accept" class="btn accept" type="button" hidden>✋ 大家話算 <span class="en">Accept anyway</span> <span id="accept-raw" class="accept-raw"></span></button>
+
+    <ul id="party-used" class="found-list party-used" aria-label="呢題講咗 Said this round"></ul>
+
+    <div id="pop-overlay" class="pop-overlay" hidden role="alertdialog" aria-labelledby="pop-name" aria-describedby="pop-detail">
+      <div class="pop-box">
+        <div class="pop-boom" aria-hidden="true">💥</div>
+        <div class="pop-title">爆！<span class="en">POP!</span></div>
+        <div id="pop-name" class="pop-name"></div>
+        <div id="pop-detail" class="pop-detail"></div>
+        <button id="pop-next" class="btn primary big" type="button"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ PARTY OVER ============================ -->
+  <section id="screen-party-over" class="screen" aria-label="派對結果 Party results">
+    <div id="party-over"></div>
+  </section>
+</main>
+
+<!-- ============================ SETTINGS ============================ -->
+<div id="settings" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-box">
+    <h2 id="settings-title">⚙️ 設定 <span class="en">Settings</span></h2>
+    <fieldset class="seg">
+      <legend>每題時間 <span class="en">Time per prompt</span></legend>
+      <label><input type="radio" name="timer" value="15"><span>15 秒<small class="en">15 s</small></span></label>
+      <label><input type="radio" name="timer" value="25"><span>25 秒<small class="en">25 s</small></span></label>
+      <label><input type="radio" name="timer" value="40"><span>40 秒<small class="en">40 s</small></span></label>
+      <label><input type="radio" name="timer" value="0"><span>無計時<small class="en">∞ No timer</small></span></label>
+    </fieldset>
+    <p class="set-note">無計時：慢慢諗、溫習用，結果會標「無計時」。快打冇計時就自己撳完成。<br>
+      <span class="en">No timer = relaxed / study play; results are marked “no timer”. Blitz then runs until you tap Finish.</span></p>
+    <label class="switch-row"><input type="checkbox" id="set-sound"> <span>🔊 聲效 <span class="en">Sound effects</span></span></label>
+    <div class="sugg-box">
+      <div>✋ 建議答案 <span class="en">Saved suggestions</span>: <b class="sugg-count">0</b></div>
+      <div class="sugg-btns">
+        <button id="set-copy-sugg" class="btn small needs-sugg" type="button" hidden>📋 複製 <span class="en">Copy</span></button>
+        <button id="set-clear-sugg" class="btn ghost small needs-sugg" type="button" hidden>🗑 清除 <span class="en">Clear</span></button>
+      </div>
+    </div>
+    <button id="settings-close" class="btn primary big" type="button">完成 <span class="en">Done</span></button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="noscript">呢個遊戲要開 JavaScript 先玩到。This game needs JavaScript.</p></noscript>
+<script src="data.js"></script>
+<script src="../shared/online.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
