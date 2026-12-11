@@ -40,6 +40,7 @@ Each game's answers live in its `data.js`. Each prompt looks like this:
 ```
 
 - `t1` = most common answers (fewest points) → `t4` = deep cuts (most points). `gem` is the one hand-picked top answer.
+- Rough balance per prompt: t1 about 5% (1–5 answers at most), t2 about 15%, t3 about 35%, t4 about 45%, so each level has more answers than the one below. Only the handful everyone says first are worth 10.
 - `;` separates answers. `|` separates other accepted names for the same answer; the first name is the one shown.
 - Players' "That should count" suggestions can be copied from the results screen and sent to you, so you can add them here.
 
@@ -53,7 +54,11 @@ Each game's answers live in its `data.js`. Each prompt looks like this:
 | t4 | Zebra | 超冷門 Ultra-niche (穿山甲) | 85 |
 | gem | Unicorn | 神級 Legendary (中華白海豚) | 100 |
 
-Typos: one typo is forgiven for words of 5–8 letters, two for longer words, none for short words or Chinese. When a typo is accepted, the game shows what it counted your answer as.
+Typos (English only; Chinese must match exactly, though simplified Chinese works):
+- Forgiven by length: 0 typos for 4 letters or fewer, 1 for 5–7, 2 for 8–11, 3 for 12+.
+- Spelling by ear also counts: double letters, ph/f, ae/oe/e, y/i and a silent first p (psoas → "soas") are treated as the same.
+- Your guess must start with the same letter or sound, and if two answers are equally close, nothing is accepted ("be more specific").
+- In Solo and Blitz, a bigger typo or a rare answer shows "Did you mean …?"; one tap accepts it. Party accepts straight away and shows what it counted.
 
 ## Notes
 

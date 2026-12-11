@@ -875,3 +875,16 @@ body.kb-open .p-card { margin-top: 8px; }
 .ol-status.bad { color: #c0392b; }
 .pchip.offline { opacity: .45; }
 .pchip.me .pc-name { text-decoration: underline; text-underline-offset: 3px; }
+
+/* "Did you mean …?" */
+.suggest-btn {
+  font: inherit; font-weight: 800; margin-left: 4px; padding: 6px 12px; min-height: 40px;
+  border-radius: 999px; border: 2px solid var(--accent); background: var(--card); color: var(--accent); cursor: pointer;
+}
+.suggest-btn:hover, .suggest-btn:focus-visible { background: var(--accent); color: var(--card); outline: none; }
+
+/* "Next ▶" waits for the player: a gentle pulse so it's obvious */
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-next { animation: pulseNext 1.4s ease-in-out infinite; }
+  @keyframes pulseNext { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+}

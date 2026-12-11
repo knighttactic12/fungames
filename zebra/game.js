@@ -92,7 +92,16 @@
 
   function chars(s) { return Array.from ? Array.from(s) : s.split(''); }
   function digitsOf(s) { return s.replace(/[^0-9]/g, ''); }
-  function allowedEdits(len) { return len <= 4 ? 0 : (len <= 8 ? 1 : 2); }
+  /* Typos forgiven, by length of what was typed: ≤4 → 0, 5–7 → 1, 8–11 → 2, 12+ → 3. */
+  function allowedEdits(len) { return len <= 4 ? 0 : (len <= 7 ? 1 : (len <= 11 ? 2 : 3)); }
+  /* "Sound-alike" key for spelling-by-ear: silent first letter of ps/pt/pn/mn/gn/kn, ph→f, ae/oe→e, y→i,
+   * ck→k, then doubled letters merged. psoas→soas, oesophagus→esofagus, coccyx→cocix, illeum→ileum. */
+  function soundKey(k) {
+    return String(k)
+      .replace(/^(ps|pt|pn|mn|gn|kn)/, function (m) { return m.charAt(1); })
+      .replace(/ph/g, 'f').replace(/ae/g, 'e').replace(/oe/g, 'e').replace(/y/g, 'i').replace(/ck/g, 'k')
+      .replace(/(.)\1+/g, '$1');
+  }
 
   /* Damerau-Levenshtein (optimal string alignment) with an early exit above `max`. */
   function dlDistance(a, b, max) {
@@ -161,8 +170,9 @@
           return;
         }
         keyMap[k] = a.idx;
-        var cs = chars(k);
-        keyList.push({ k: k, idx: a.idx, chars: cs, len: cs.length, first: cs[0], digits: digitsOf(k), cjk: CJK_RE.test(k) });
+        var cs = chars(k), sk = chars(soundKey(k));
+        keyList.push({ k: k, idx: a.idx, chars: cs, len: cs.length, first: cs[0], digits: digitsOf(k), cjk: CJK_RE.test(k),
+          sChars: sk, sLen: sk.length, sFirst: sk[0] });
       });
     });
     return { id: q.id, strip: strip, answers: answers, keyMap: keyMap, keyList: keyList, gem: gem, issues: issues };
@@ -180,12 +190,18 @@
 
   function fuzzyMatch(k, prep) {
     var ka = chars(k), L = ka.length, allowed = allowedEdits(L);
-    if (!allowed) return null;
-    var first = ka[0], dg = digitsOf(k), best = allowed + 1, ids = [];
+    var ska = chars(soundKey(k)), sL = ska.length;
+    // Too short for typos: only an exact sound-alike match (e.g. "soas" for psoas) can count.
+    if (!allowed && sL < 4) return null;
+    var first = ka[0], sFirst = ska[0], dg = digitsOf(k), best = allowed + 1, ids = [];
     for (var i = 0; i < prep.keyList.length; i++) {
       var e = prep.keyList[i];
-      if (e.cjk || e.first !== first || Math.abs(e.len - L) > 2 || e.digits !== dg) continue;
-      var d = dlDistance(ka, e.chars, Math.min(best, allowed));
+      if (e.cjk || e.digits !== dg) continue;
+      if (e.first !== first && e.sFirst !== sFirst) continue;                 // must start with the same letter or sound
+      if (Math.abs(e.len - L) > 3 && Math.abs(e.sLen - sL) > 3) continue;
+      var lim = Math.min(best, allowed);
+      var d = dlDistance(ka, e.chars, lim);
+      if (d > 0) { var d2 = dlDistance(ska, e.sChars, lim); if (d2 < d) d = d2; }  // as typed, or as it sounds
       if (d > allowed) continue;
       if (d < best) { best = d; ids = [e.idx]; }
       else if (d === best && ids.indexOf(e.idx) === -1) ids.push(e.idx);
@@ -307,7 +323,7 @@
       if (!byId[id]) return null;
       return cache[id] || (cache[id] = prepareQuestion(byId[id]));
     }
-    function checkSync(id, raw, alreadySaidIds) {
+    function checkSync(id, raw, alreadySaidIds, opts) {
       var p = prep(id);
       if (!p) return { ok: false, reason: 'unknown' };
       var m = match(raw, p);
@@ -319,7 +335,11 @@
         ok: true, reason: 'ok', answerId: a.idx, display: a.display,
         tier: a.tier, points: TIERS[a.tier].pts, fuzzy: m.status === 'fuzzy'
       };
-      if (alreadySaidIds && alreadySaidIds.indexOf(a.idx) !== -1) { res.ok = false; res.reason = 'already'; }
+      if (alreadySaidIds && alreadySaidIds.indexOf(a.idx) !== -1) { res.ok = false; res.reason = 'already'; return res; }
+      // Solo/Blitz ask "Did you mean …?" for bigger typos or rare answers instead of accepting silently.
+      if (res.fuzzy && opts && opts.confirm && (m.distance >= 2 || a.tier === 't3' || a.tier === 't4' || a.tier === 'gem')) {
+        res.ok = false; res.reason = 'suggest'; res.suggest = a.aliases[0];
+      }
       return res;
     }
     function listSync(id) {
@@ -342,8 +362,8 @@
       },
       /* resolves to { ok, reason, answerId, display, tier, points, fuzzy }
        * reason: ok | already | none | ambiguous | empty | unknown */
-      checkAnswer: function (questionId, rawInput, alreadySaidIds) {
-        return new Promise(function (resolve) { resolve(checkSync(questionId, rawInput, alreadySaidIds)); });
+      checkAnswer: function (questionId, rawInput, alreadySaidIds, opts) {
+        return new Promise(function (resolve) { resolve(checkSync(questionId, rawInput, alreadySaidIds, opts)); });
       },
       /* resolves to { questionId, prompt, tiers: [{ tier, name, icon, points, answers: [{answerId, display, aliases}] }] }
        * ordered commonest → rarest, gem (Unicorn) last */
@@ -557,7 +577,7 @@
   var Engine = {
     TIERS: TIERS, TIER_IDS: TIER_IDS, LIST_ORDER: LIST_ORDER, MISS_SQ: MISS_SQ,
     clean: clean, normalize: normalize, parseTier: parseTier, prepareQuestion: prepareQuestion,
-    match: match, dlDistance: dlDistance, allowedEdits: allowedEdits, pluralCandidates: pluralCandidates,
+    match: match, dlDistance: dlDistance, allowedEdits: allowedEdits, soundKey: soundKey, pluralCandidates: pluralCandidates,
     hashString: hashString, makeRng: makeRng, shuffle: shuffle,
     dateKey: dateKey, addDays: addDays, dayNumber: dayNumber, dailyPicks: dailyPicks, pickRandom: pickRandom,
     shareSquares: shareSquares, createAnswerAPI: createAnswerAPI,
@@ -1303,6 +1323,15 @@
     }
     step();
   }
+  /* "Did you mean X?" — one tap submits the real name, which then matches exactly. */
+  function offerSuggest(P, v, raw, submitFn) {
+    P.say('', 'warn');
+    add(P.feedback, [
+      h('span', null, '🤔 “' + raw + '” — did you mean '),
+      h('button', { type: 'button', class: 'suggest-btn', onclick: function () { P.input.value = v.suggest; submitFn(v.suggest); focusInput(P.input); } },
+        v.display + ' ✓')
+    ]);
+  }
   function rejectMsg(v, raw) {
     if (v.reason === 'ambiguous') return '🤔 “' + raw + '” could be more than one answer — be more specific';
     if (v.reason === 'already') return '↺ Already got ' + (v.display || '“' + raw + '”');
@@ -1355,20 +1384,22 @@
       skipBtn.textContent = run.timer ? 'Skip' : 'Give up';
       skipBtn.style.visibility = '';
       hint.textContent = 'Enter ↵ to submit';
+      P.go.classList.remove('pulse-next');
       focusInput(P.input);
       if (run.timer) timer = startTimer(run.timer, P, timeUp);
     }
     function submit(raw) {
-      if (phase === 'result') { nextRound(); return; }
+      if (phase === 'result') { if (Date.now() - resultAt > 600) nextRound(); return; }  // ignore a quick double-Enter
       raw = String(raw || '').trim();
       if (phase !== 'asking' || busy) return;
       if (!raw) { focusInput(P.input); return; }
       var r = run.rounds[idx];
       busy = true;
-      api.checkAnswer(r.qid, raw, []).then(function (v) {
+      api.checkAnswer(r.qid, raw, [], { confirm: true }).then(function (v) {
         busy = false;
         if (phase !== 'asking' || run.rounds[idx] !== r) return;
         if (v.ok) lockIn(r, v, raw);
+        else if (v.reason === 'suggest') { offerSuggest(P, v, raw, submit); Sound.bad(); }
         else if (v.reason !== 'empty') {
           noteReject(r.rejects, raw, v.reason);
           P.say(rejectMsg(v, raw), 'bad');
@@ -1421,14 +1452,17 @@
       miss(run.timer ? 'Skipped' : 'Gave up', '0 pts — all the answers are on the results screen');
       afterRound(1000);
     }
-    function afterRound(ms) {
+    // After an answer, time-up or skip, wait for the player: tap Next ▶ or press Enter when ready.
+    var resultAt = 0;
+    function afterRound() {
       var last = idx + 1 >= run.rounds.length;
+      resultAt = Date.now();
       P.input.value = '';
-      P.input.placeholder = 'Enter ↵ for ' + (last ? 'results' : 'next prompt');
-      P.go.textContent = last ? 'Results' : 'Next';
+      P.input.placeholder = 'Ready? Enter ↵ for ' + (last ? 'results' : 'the next prompt');
+      P.go.textContent = last ? 'Results ▶' : 'Next ▶';
+      P.go.classList.add('pulse-next');
       skipBtn.style.visibility = 'hidden';
-      hint.textContent = run.timer ? (last ? 'Results coming up…' : 'Next prompt coming up…') : 'Enter ↵ to continue';
-      if (run.timer) autoNext = setTimeout(nextRound, reduced() ? 1400 : ms);
+      hint.textContent = last ? 'Tap Results ▶ when you\'re ready' : 'Take your time · tap Next ▶ when you\'re ready';
       focusInput(P.input);
     }
     function finish() {
@@ -1604,9 +1638,10 @@
       raw = String(raw || '').trim();
       if (phase !== 'asking' || busy || !raw) return;
       busy = true;
-      api.checkAnswer(qid, raw, run.got.map(function (g) { return g.answerId; })).then(function (v) {
+      api.checkAnswer(qid, raw, run.got.map(function (g) { return g.answerId; }), { confirm: true }).then(function (v) {
         busy = false;
         if (phase !== 'asking') return;
+        if (v.reason === 'suggest') { offerSuggest(P, v, raw, submit); return; }
         if (v.ok) {
           var g = { answerId: v.answerId, display: v.display, tier: v.tier, points: v.points, fuzzy: !!v.fuzzy, raw: raw };
           run.got.push(g);
@@ -2343,14 +2378,6 @@
   }
   function onlineStateChanged(next) {
     onlineBroadcast();
-    clearTimeout(Online.autoT);
-    if (next && next.phase === 'popped') {
-      var key = next.promptNo + '|' + next.logN;
-      Online.autoT = setTimeout(function () {
-        var st = Party.state;
-        if (Online.active && st && st.phase === 'popped' && (st.promptNo + '|' + st.logN) === key) partyHostApply({ type: 'nextPrompt' });
-      }, 5500);
-    }
   }
   function onlineStart() {
     if (!Online.active || Online.role !== 'host') return;

@@ -518,3 +518,16 @@ body.shake-screen #screen-party > :not(.pop-overlay) { animation: screen-shake .
 .pp.me { box-shadow: 0 0 0 2px var(--pc) inset; }
 .turn-banner.not-mine { opacity: .85; }
 .po-wait { grid-column: 1 / -1; text-align: center; }
+
+/* "Did you mean …?" */
+.suggest-btn {
+  font: inherit; font-weight: 800; margin-left: 4px; padding: 6px 12px; min-height: 40px;
+  border-radius: 999px; border: 2px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer;
+}
+.suggest-btn:hover, .suggest-btn:focus-visible { background: var(--cyan); color: #0b1020; outline: none; }
+
+/* "下一題 Next ▶" waits for the player: a gentle pulse so it's obvious */
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-next { animation: pulseNext 1.4s ease-in-out infinite; }
+  @keyframes pulseNext { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+}

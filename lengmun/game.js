@@ -119,7 +119,14 @@
     return prev[lb];
   }
 
-  function allowedEdits(len) { return len <= 4 ? 0 : (len <= 8 ? 1 : 2); }
+  // Typos forgiven (English only), by length typed: ≤4 → 0, 5–7 → 1, 8–11 → 2, 12+ → 3.
+  function allowedEdits(len) { return len <= 4 ? 0 : (len <= 7 ? 1 : (len <= 11 ? 2 : 3)); }
+  // "Sound-alike" key: ph→f, ae/oe→e, y→i, ck→k, doubled letters merged (Tsim Sha Tsui ≈ Tsimshatsui, Kowloon ≈ Kowlon).
+  function soundKey(k) {
+    return String(k).replace(/^(ps|pt|pn|kn)/, function (m) { return m.charAt(1); })
+      .replace(/ph/g, 'f').replace(/ae/g, 'e').replace(/oe/g, 'e').replace(/y/g, 'i').replace(/ck/g, 'k')
+      .replace(/(.)\1+/g, '$1');
+  }
 
   function splitAnswers(str) {
     return String(str || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean).map(function (a) {
@@ -157,7 +164,7 @@
         });
         a.keys.forEach(function (k) {
           if (map.has(k) && map.get(k) !== id) map.set(k, -1); else map.set(k, id);
-          if (!hasCJK(k)) latin.push({ k: k, id: id });
+          if (!hasCJK(k)) latin.push({ k: k, id: id, s: soundKey(k) });
         });
         if (gemKey && a.keys.indexOf(gemKey) >= 0) a.gem = true;
         answers.push(a);
@@ -209,20 +216,23 @@
         id = lookup(ix, tries[t]);
         if (id != null && id >= 0) return { ok: true, id: id, via: 'plural' };
       }
-      // fuzzy: Latin keys only, same first character, length within 2, unique best answer
-      var allowed = allowedEdits(key.length);
-      if (allowed > 0) {
+      // fuzzy: Latin keys only, same first letter (or sound), unique best answer; compared as typed and as it sounds
+      var allowed = allowedEdits(key.length), sk = soundKey(key);
+      if (allowed > 0 || sk.length >= 4) {
         var best = allowed + 1, bestIds = [];
         for (var i = 0; i < ix.latin.length; i++) {
           var e = ix.latin[i];
-          if (e.k.charAt(0) !== key.charAt(0) || Math.abs(e.k.length - key.length) > 2) continue;
-          var d = osaDistance(key, e.k, allowed);
+          if (e.k.charAt(0) !== key.charAt(0) && e.s.charAt(0) !== sk.charAt(0)) continue;
+          if (Math.abs(e.k.length - key.length) > 3 && Math.abs(e.s.length - sk.length) > 3) continue;
+          var lim = Math.min(best, allowed);
+          var d = osaDistance(key, e.k, lim);
+          if (d > 0) { var d2 = osaDistance(sk, e.s, lim); if (d2 < d) d = d2; }
           if (d > allowed) continue;
           if (d < best) { best = d; bestIds = [e.id]; }
           else if (d === best && bestIds.indexOf(e.id) < 0) bestIds.push(e.id);
         }
         if (best <= allowed) {
-          if (bestIds.length === 1) return { ok: true, id: bestIds[0], via: 'fuzzy' };
+          if (bestIds.length === 1) return { ok: true, id: bestIds[0], via: 'fuzzy', distance: best };
           return { ok: false, reason: 'ambiguous' };
         }
       }
@@ -288,7 +298,7 @@
         var q = byId().get(qid);
         return q ? publicQuestion(q) : null;
       },
-      checkAnswer: function (questionId, rawInput, alreadySaidIds) {
+      checkAnswer: function (questionId, rawInput, alreadySaidIds, opts) {
         var ix = index(questionId);
         if (!ix) return Promise.resolve({ ok: false, reason: 'unknown-question', answerId: null, display: null, tier: null, points: 0, fuzzy: false });
         var m = matchIndex(ix, rawInput, converter);
@@ -297,7 +307,11 @@
         var tier = a.gem ? 'gem' : a.tier;
         var res = { ok: true, reason: m.via, answerId: a.id, display: a.display, zh: a.zh, en: a.en,
           tier: tier, points: TIER_INFO[tier].pts, fuzzy: m.via === 'fuzzy' };
-        if (alreadySaidIds && alreadySaidIds.indexOf(a.id) >= 0) { res.ok = false; res.reason = 'already'; res.points = 0; }
+        if (alreadySaidIds && alreadySaidIds.indexOf(a.id) >= 0) { res.ok = false; res.reason = 'already'; res.points = 0; return Promise.resolve(res); }
+        // Solo/Blitz: ask "Did you mean …?" for bigger typos or rare answers instead of accepting silently.
+        if (res.fuzzy && opts && opts.confirm && (m.distance >= 2 || tier === 't3' || tier === 't4' || tier === 'gem')) {
+          res.ok = false; res.reason = 'suggest'; res.suggest = a.en || a.zh || a.aliases[0];
+        }
         return Promise.resolve(res);
       },
       getAnswerList: function (questionId) {
@@ -645,7 +659,9 @@
     },
     set: function (k, v) { try { root.localStorage.setItem('lmw.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
   };
-  var settings = Object.assign({ timer: 25, sound: false }, store.get('settings', {}));
+  var settings = Object.assign({ timer: 35, sound: false }, store.get('settings', {}));
+  // Typing Chinese takes longer: timer options are 20 / 35 / 50 s (or off). Map older saved choices.
+  if ([0, 20, 35, 50].indexOf(+settings.timer) < 0) settings.timer = (+settings.timer <= 15 ? 20 : (+settings.timer <= 25 ? 35 : 50));
   function saveSettings() { store.set('settings', settings); }
 
   var reduceMotion = false;
@@ -925,6 +941,13 @@
     f.innerHTML = html;
     f.className = 'feedback ' + (cls || '');
   }
+  // "Did you mean X?" — one tap submits the real name, which then matches exactly.
+  function offerSuggest(res, raw, submitFn) {
+    feedback('feedback', '🤔 「' + esc(String(raw).trim()) + '」<span class="en">did you mean</span> ' +
+      '<button type="button" class="suggest-btn" id="suggest-btn">' + esc(res.display) + ' ✓</button>', 'bad');
+    var b = $('suggest-btn');
+    if (b) b.addEventListener('click', function () { $('answer').value = res.suggest; submitFn(res.suggest); focusInput('answer'); });
+  }
   function rejectMsg(reason) {
     if (reason === 'already') return '🔁 講咗喇 <span class="en">Already said</span>';
     if (reason === 'ambiguous') return '🤔 講清楚啲 <span class="en">Be more specific</span>';
@@ -960,6 +983,7 @@
     if (solo.idx >= solo.qids.length) return finishSolo();
     solo.locked = false;
     $('btn-next').hidden = true; $('btn-pass').hidden = false;
+    $('btn-next').classList.remove('pulse-next');
     var q = Bank.getQuestion(solo.qids[solo.idx]);
     renderPrompt(q, '第 ' + (solo.idx + 1) + ' / ' + solo.qids.length + ' 題');
     Timer.start(solo.timed ? solo.timerSec * 1000 : 0, soloTimeUp);
@@ -979,7 +1003,13 @@
     $('answer').readOnly = true;
     feedback('feedback', '⏰ 時間到 <span class="en">Time\'s up!</span>', 'bad');
     sfx.bad();
-    autoNext = setTimeout(soloNext, 1800);
+    readyForNext();
+  }
+  // After an answer or time-up, wait for the player: tap Next ▶ or press Enter.
+  function readyForNext() {
+    var b = $('btn-next');
+    if (b) b.classList.add('pulse-next');
+    $('answer').placeholder = solo && solo.idx + 1 >= solo.qids.length ? '撳 Enter 睇結果 Press Enter for results' : '準備好就撳 Enter 或者「下一題」 Ready? Press Enter or Next';
   }
   function soloPass() {
     if (!solo || solo.locked) return;
@@ -989,8 +1019,9 @@
   function soloSubmit(raw) {
     if (!solo || solo.locked) return;
     var r = solo.results[solo.idx];
-    Bank.checkAnswer(r.qid, raw, []).then(function (res) {
+    Bank.checkAnswer(r.qid, raw, [], { confirm: true }).then(function (res) {
       if (!solo || solo.locked || solo.results[solo.idx] !== r) return;
+      if (res.reason === 'suggest') { offerSuggest(res, raw, soloSubmit); sfx.bad(); return; }
       if (res.ok) {
         r.answer = res;
         solo.points += res.points;
@@ -1002,7 +1033,7 @@
         journeyView.set(solo.points / solo.max, true);
         journeyView.celebrate(res.tier);
         sfx.good(res.tier);
-        autoNext = setTimeout(soloNext, RARE[res.tier] ? 3200 : 2400);
+        readyForNext();
       } else if (res.reason !== 'empty') {
         var t = String(raw).trim();
         if (res.reason !== 'already' && t && r.rejected.indexOf(t) < 0) r.rejected.push(t);
@@ -1076,8 +1107,9 @@
     if (!blitz || blitz.phase !== 'play') return;
     var ids = blitz.found.map(function (f) { return f.answerId; });
     var pid = blitz.promptId;
-    Bank.checkAnswer(pid, raw, ids).then(function (res) {
+    Bank.checkAnswer(pid, raw, ids, { confirm: true }).then(function (res) {
       if (!blitz || blitz.phase !== 'play' || blitz.promptId !== pid) return;
+      if (res.reason === 'suggest') { offerSuggest(res, raw, blitzSubmit); return; }
       var nBefore = blitz.found.length;
       dispatchBlitz({ type: 'answer', raw: raw, result: res, now: Date.now() });
       if (res.ok && blitz.found.length > nBefore) {
@@ -1392,7 +1424,6 @@
       // pass-and-play: "my" player is whoever holds the phone; online: this device's player
       renderParty(party, myPartyId());
       onlineBroadcast();
-      if (online && online.role === 'host' && party.phase === 'popped' && before.phase !== 'popped') scheduleAutoNext();
     }
   }
   function partySubmit(raw) {
